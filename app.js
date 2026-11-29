@@ -282,13 +282,12 @@
 
   function selectedGids() {
     var gids = [];
-    if (ui.mode === 'point') {
-      gids = Object.keys(pointSel).filter(function (g) { return pointSel[g]; });
-    } else {
-      Object.keys(lessonSel).forEach(function (n) {
-        if (lessonSel[n]) gids = gids.concat(pointsOf(Number(n)));
-      });
-    }
+    Object.keys(lessonSel).forEach(function (n) {
+      if (lessonSel[n]) gids = gids.concat(pointsOf(Number(n)));
+    });
+    Object.keys(pointSel).forEach(function (g) {
+      if (pointSel[g]) gids.push(g);
+    });
     var seen = {}, out = [];
     gids.forEach(function (g) { if (!seen[g]) { seen[g] = 1; out.push(g); } });
     out.sort();
@@ -479,7 +478,25 @@
     });
   }
 
+  /* 按课勾选 → 展开成语法点；按语法点全选 → 反推课级勾选（两个视图共用一份选择） */
+  function expandLessons() {
+    Object.keys(lessonSel).forEach(function (n) {
+      if (lessonSel[n]) pointsOf(Number(n)).forEach(function (g) { pointSel[g] = 1; });
+    });
+  }
+
+  function syncLessonFromPoints() {
+    bank.units.forEach(function (u) {
+      u.lessons.forEach(function (l) {
+        var all = l.points.length > 0 && l.points.every(function (g) { return pointSel[g]; });
+        if (all) lessonSel[l.lesson] = 1; else delete lessonSel[l.lesson];
+      });
+    });
+  }
+
   function setMode(m) {
+    if (m === 'point') expandLessons();
+    else syncLessonFromPoints();
     ui.mode = m;
     $('tab-lesson').classList.toggle('on', m === 'lesson');
     $('tab-point').classList.toggle('on', m === 'point');
