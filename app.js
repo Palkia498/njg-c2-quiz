@@ -258,71 +258,269 @@
   }
 
   /* ---------------- 选题范围 ---------------- */
+  var ui = { mode: 'lesson', size: 0 };   /* size = 0 表示「全部」 */
+  var lessonSel = {};
+  var pointSel = {};
+  var byGid = {};
+  var SIZES = [10, 20, 30, 50];
+
+  function buildIndex() {
+    byGid = {};
+    bank.questions.forEach(function (q) {
+      if (!byGid[q.gid]) byGid[q.gid] = [];
+      byGid[q.gid].push(q.id);
+    });
+  }
+
+  function pointsOf(lesson) {
+    for (var i = 0; i < bank.units.length; i++) {
+      var ls = bank.units[i].lessons;
+      for (var j = 0; j < ls.length; j++) if (ls[j].lesson === lesson) return ls[j].points;
+    }
+    return [];
+  }
+
+  function selectedGids() {
+    var gids = [];
+    if (ui.mode === 'point') {
+      gids = Object.keys(pointSel).filter(function (g) { return pointSel[g]; });
+    } else {
+      Object.keys(lessonSel).forEach(function (n) {
+        if (lessonSel[n]) gids = gids.concat(pointsOf(Number(n)));
+      });
+    }
+    var seen = {}, out = [];
+    gids.forEach(function (g) { if (!seen[g]) { seen[g] = 1; out.push(g); } });
+    out.sort();
+    return out;
+  }
+
+  function poolIds(gids) {
+    var ids = [];
+    gids.forEach(function (g) { ids = ids.concat(byGid[g] || []); });
+    return ids;
+  }
+
+  /* 每个语法点先保底 1 题，多出来的按轮转补 —— 各语法点题数最多差 1 */
+  function sampleBalanced(gids, n) {
+    var pools = {}, G = gids.length;
+    if (!G || n <= 0) return [];
+    gids.forEach(function (g) { pools[g] = shuffle((byGid[g] || []).slice()); });
+    var base = Math.floor(n / G), extra = n % G;
+    var order = shuffle(gids.slice());
+    var take = {}, left = 0;
+    order.forEach(function (g, i) {
+      var want = base + (i < extra ? 1 : 0);
+      take[g] = Math.min(want, pools[g].length);
+      left += want - take[g];
+    });
+    while (left > 0) {
+      var moved = false;
+      for (var i = 0; i < order.length && left > 0; i++) {
+        var g = order[i];
+        if (take[g] < pools[g].length) { take[g]++; left--; moved = true; }
+      }
+      if (!moved) break;
+    }
+    var out = [];
+    order.forEach(function (g) { out = out.concat(pools[g].slice(0, take[g])); });
+    return shuffle(out);
+  }
+
   function renderSetup() {
+    lessonSel = {};
+    pointSel = {};
+    if (state) {
+      (state.sel || []).forEach(function (n) { lessonSel[n] = true; });
+      (state.selG || []).forEach(function (g) { pointSel[g] = true; });
+    }
+    renderLessonList();
+    renderPointList();
+    renderSizes();
+    refresh();
+    setMode(ui.mode);
+    renderResumeBanner();
+  }
+
+  function renderLessonList() {
     var list = $('lesson-list');
     list.innerHTML = '';
-    var selSet = {};
-    (state && state.sel ? state.sel : []).forEach(function (n) { selSet[n] = true; });
-
-    bank.units.forEach(function (u, ui) {
+    bank.units.forEach(function (u, ui2) {
       var wrap = document.createElement('div');
       wrap.className = 'unit';
       var head = document.createElement('div');
       head.className = 'unit-head';
-      head.innerHTML = '<span class="unit-name">' + escapeHtml(bank.unit_names[ui]) + '</span>';
+      head.innerHTML = '<span class="unit-name">' + escapeHtml(bank.unit_names[ui2]) + '</span>';
+      var rows = [];
       var allBtn = document.createElement('button');
       allBtn.className = 'unit-all';
       allBtn.textContent = '整单元全选';
       allBtn.addEventListener('click', function () {
-        var allOn = u.lessons.every(function (l) { return selSet[l.lesson]; });
+        var allOn = u.lessons.every(function (l) { return lessonSel[l.lesson]; });
         u.lessons.forEach(function (l) {
-          if (allOn) delete selSet[l.lesson]; else selSet[l.lesson] = true;
+          if (allOn) delete lessonSel[l.lesson]; else lessonSel[l.lesson] = true;
         });
-        applySel(selSet);
+        rows.forEach(function (r) { syncLessonRow(r, Number(r.dataset.lesson)); });
+        refresh();
       });
       head.appendChild(allBtn);
       wrap.appendChild(head);
 
       u.lessons.forEach(function (l) {
         var row = document.createElement('div');
-        row.className = 'lesson' + (selSet[l.lesson] ? ' checked' : '');
+        row.className = 'lesson';
         row.dataset.lesson = l.lesson;
         row.innerHTML =
-          '<div class="box">' + (selSet[l.lesson] ? '✓' : '') + '</div>' +
+          '<div class="box"></div>' +
           '<div class="lesson-main">' +
             '<div class="lesson-title">第' + l.lesson + '課　' + escapeHtml(l.title) + '</div>' +
             '<div class="lesson-meta">' + l.points.length + ' 个语法点 · ' + l.count + ' 题</div>' +
           '</div>';
         row.addEventListener('click', function () {
-          if (selSet[l.lesson]) delete selSet[l.lesson]; else selSet[l.lesson] = l.lesson;
-          applySel(selSet);
+          if (lessonSel[l.lesson]) delete lessonSel[l.lesson]; else lessonSel[l.lesson] = true;
+          syncLessonRow(row, l.lesson);
+          refresh();
         });
+        rows.push(row);
         wrap.appendChild(row);
+        syncLessonRow(row, l.lesson);
       });
       list.appendChild(wrap);
     });
-    applySel(selSet);
   }
 
-  function applySel(selSet) {
-    var lessons = Object.keys(selSet).map(Number).sort(function (a, b) { return a - b; });
-    // 同步勾选样式（不整页重绘，保留滚动位置）
-    var rows = document.querySelectorAll('.lesson');
-    for (var i = 0; i < rows.length; i++) {
-      var n = Number(rows[i].dataset.lesson);
-      var on = !!selSet[n];
-      rows[i].classList.toggle('checked', on);
-      rows[i].querySelector('.box').textContent = on ? '✓' : '';
+  function syncLessonRow(row, n) {
+    var on = !!lessonSel[n];
+    row.classList.toggle('checked', on);
+    row.querySelector('.box').textContent = on ? '✓' : '';
+  }
+
+  function renderPointList() {
+    var list = $('point-list');
+    list.innerHTML = '';
+    bank.units.forEach(function (u, ui2) {
+      var wrap = document.createElement('div');
+      wrap.className = 'unit';
+      var head = document.createElement('div');
+      head.className = 'unit-head';
+      head.innerHTML = '<span class="unit-name">' + escapeHtml(bank.unit_names[ui2]) + '</span>';
+      wrap.appendChild(head);
+
+      u.lessons.forEach(function (l) {
+        var sub = document.createElement('div');
+        sub.className = 'pgroup-head';
+        sub.innerHTML = '<span class="pgroup-name">第' + l.lesson + '課　' + escapeHtml(l.title) + '</span>';
+        var allBtn = document.createElement('button');
+        allBtn.className = 'unit-all';
+        allBtn.textContent = '本课全选';
+        var rows = [];
+        allBtn.addEventListener('click', function () {
+          var allOn = l.points.every(function (g) { return pointSel[g]; });
+          l.points.forEach(function (g) {
+            if (allOn) delete pointSel[g]; else pointSel[g] = true;
+          });
+          rows.forEach(function (x) { syncPointRow(x, x.dataset.gid); });
+          refresh();
+        });
+        sub.appendChild(allBtn);
+        wrap.appendChild(sub);
+
+        l.points.forEach(function (g) {
+          var gp = bank.grammar[g] || {};
+          var row = document.createElement('div');
+          row.className = 'item';
+          row.dataset.gid = g;
+          row.innerHTML =
+            '<div class="box"></div>' +
+            '<div class="item-main">' +
+              '<div class="item-t">' + escapeHtml(gp.pattern || g) + '</div>' +
+              '<div class="item-s">' + escapeHtml(gp.cn || '') + ' · ' +
+                (byGid[g] ? byGid[g].length : 0) + ' 题</div>' +
+            '</div>';
+          row.addEventListener('click', function () {
+            if (pointSel[g]) delete pointSel[g]; else pointSel[g] = true;
+            syncPointRow(row, g);
+            refresh();
+          });
+          rows.push(row);
+          wrap.appendChild(row);
+          syncPointRow(row, g);
+        });
+      });
+      list.appendChild(wrap);
+    });
+  }
+
+  function syncPointRow(row, g) {
+    var on = !!pointSel[g];
+    row.classList.toggle('checked', on);
+    row.querySelector('.box').textContent = on ? '✓' : '';
+  }
+
+  function renderSizes() {
+    var box = $('size-chips');
+    box.innerHTML = '';
+    var opts = SIZES.map(function (n) { return { n: n, label: String(n) }; });
+    opts.push({ n: 0, label: '全部' });
+    opts.forEach(function (o) {
+      var b = document.createElement('button');
+      b.className = 'sizechip' + (ui.size === o.n ? ' on' : '');
+      b.dataset.size = o.n;
+      b.textContent = o.label;
+      b.addEventListener('click', function () {
+        ui.size = o.n;
+        var chips = box.querySelectorAll('.sizechip');
+        for (var i = 0; i < chips.length; i++) {
+          chips[i].classList.toggle('on', Number(chips[i].dataset.size) === ui.size);
+        }
+        refresh();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function setMode(m) {
+    ui.mode = m;
+    $('tab-lesson').classList.toggle('on', m === 'lesson');
+    $('tab-point').classList.toggle('on', m === 'point');
+    $('lesson-list').classList.toggle('hidden', m !== 'lesson');
+    $('point-list').classList.toggle('hidden', m !== 'point');
+    refresh();
+  }
+
+  /* 按当前勾选 + 题量，刷新底栏、按钮与提示 */
+  function refresh() {
+    var gids = selectedGids();
+    var avail = poolIds(gids).length;
+    var G = gids.length;
+    var want = ui.size === 0 ? avail : Math.min(ui.size, avail);
+    if (ui.size > 0 && G > 0 && want < G) want = Math.min(G, avail);
+    var shown = (ui.size === 0 || want >= avail) ? avail : want;
+
+    var head;
+    if (ui.mode === 'lesson') {
+      var nl = Object.keys(lessonSel).filter(function (k) { return lessonSel[k]; }).length;
+      head = '已选 ' + nl + ' 课';
+    } else {
+      head = '已选 ' + G + ' 个语法点';
     }
-    var total = lessons.reduce(function (s, n) { return s + countOf(n); }, 0);
-    $('sel-info').textContent = '已选 ' + lessons.length + ' 课 · ' + total + ' 题';
-    $('btn-start').disabled = total === 0;
-    $('btn-start').textContent = lessons.length ? '开始练习（' + total + ' 题）' : '开始练习';
-    $('btn-start').onclick = function () {
-      if (!total) return;
-      startRound(lessons);
-    };
-    renderResumeBanner();
+    $('sel-info').textContent = avail
+      ? head + ' · ' + avail + ' 题' + (shown < avail ? ' → 随机出 ' + shown + ' 题' : '')
+      : head + ' · 0 题';
+    $('btn-start').disabled = avail === 0;
+    $('btn-start').textContent = avail ? '开始练习（' + shown + ' 题）' : '开始练习';
+    $('btn-start').onclick = startRound;
+
+    var hint = '';
+    if (G > 0 && ui.size > 0) {
+      if (ui.size < G) hint = '已选 ' + G + ' 个语法点，每点至少 1 题 → 最少 ' + G + ' 题';
+      else if (ui.size > avail) hint = '题库只有 ' + avail + ' 题，按全部出';
+      else hint = G + ' 个语法点，每点 ' + Math.floor(shown / G) +
+                  (shown % G ? '～' + (Math.floor(shown / G) + 1) : '') + ' 题';
+    } else if (G > 0 && ui.size === 0) {
+      hint = '全部 ' + avail + ' 题 · ' + G + ' 个语法点';
+    }
+    $('size-hint').textContent = hint;
   }
 
   function countOf(lesson) {
@@ -359,20 +557,25 @@
   }
 
   /* ---------------- 开始 / 继续 ---------------- */
-  function startRound(lessons) {
-    /* 所选范围内全部题目混洗成一条顺序，不再按课分组 */
-    var ids = bank.questions.filter(function (q) {
-      return lessons.indexOf(q.lesson) >= 0;
-    }).map(function (q) { return q.id; });
-    beginRound(ids, lessons);
+  function startRound() {
+    /* 按当前勾选范围出题：题量=全部就直接全出，否则每点保底后均衡抽样 */
+    var gids = selectedGids();
+    var all = poolIds(gids);
+    if (!all.length) return;
+    var want = ui.size === 0 ? all.length : Math.min(ui.size, all.length);
+    if (want < gids.length) want = Math.min(gids.length, all.length);
+    var ids = (want >= all.length) ? all : sampleBalanced(gids, want);
+    var lessons = Object.keys(lessonSel).filter(function (k) { return lessonSel[k]; }).map(Number);
+    beginRound(ids, lessons, gids);
   }
 
-  function beginRound(ids, sel) {
+  function beginRound(ids, sel, selG) {
     ids = shuffle(ids);
     state = {
       v: 1,
       version: bank.version,
       sel: sel || [],
+      selG: selG || [],
       order: ids,
       idx: 0,
       answers: {},
@@ -551,6 +754,8 @@
   function bind() {
     $('btn-resume').addEventListener('click', resumeRound);
     $('btn-reshuffle').addEventListener('click', reshuffleRemaining);
+    $('tab-lesson').addEventListener('click', function () { setMode('lesson'); });
+    $('tab-point').addEventListener('click', function () { setMode('point'); });
     $('btn-discard').addEventListener('click', function () {
       clearState();
       renderSetup();
@@ -596,6 +801,7 @@
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (data) {
         bank = data;
+        buildIndex();
         loadWrong();
         $('bank-sub').textContent = '选择题库范围 · 共 ' + bank.questions.length +
           ' 题 / ' + Object.keys(bank.grammar).length + ' 个语法点';

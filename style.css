@@ -18,6 +18,9 @@ body{
   display:flex; flex-direction:column;
   padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 16px);
 }
+/* 设置页底部要让出固定底栏的高度，否则题量条会被底栏压住点不到 */
+#screen-setup{padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
+#screen-setup .lesson-list{padding-bottom:8px}
 .hidden{display:none !important}
 h1{font-size:19px;margin:0 0 2px;letter-spacing:.01em}
 .vol{color:var(--accent);font-weight:700}
@@ -237,3 +240,20 @@ h1{font-size:19px;margin:0 0 2px;letter-spacing:.01em}
   .item.checked{background:#1d2421}
   .chip{border-color:#3b362f}
 }
+
+/* 按语法点选题 + 题量条 */
+.pgroup-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px 6px}
+.pgroup-name{font-size:13px;font-weight:700;color:var(--muted)}
+.sizebar{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:8px 2px 6px;border-top:1px solid var(--line);margin-top:2px
+}
+.sizebar-txt{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.1em}
+.sizechips{display:flex;gap:6px;flex-wrap:wrap}
+.sizechip{
+  border:1px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:10px;padding:6px 12px;font-size:13px;font-family:inherit;
+  font-variant-numeric:tabular-nums
+}
+.sizechip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.sizebar-hint{font-size:11px;color:var(--muted);flex-basis:100%}

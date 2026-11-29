@@ -11,7 +11,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=6">
+<link rel="stylesheet" href="./style.css?v=12">
 </head>
 <body>
 
@@ -37,7 +37,19 @@
     </div>
   </div>
 
+  <div class="tabs">
+    <button id="tab-lesson" class="tab on">按课</button>
+    <button id="tab-point" class="tab">按语法点</button>
+  </div>
+
   <div id="lesson-list" class="lesson-list"></div>
+  <div id="point-list" class="lesson-list hidden"></div>
+
+  <div class="sizebar">
+    <span class="sizebar-txt">题量</span>
+    <span class="sizechips" id="size-chips"></span>
+    <span class="sizebar-hint" id="size-hint"></span>
+  </div>
 
   <footer class="footbar">
     <div class="footinfo"><span id="sel-info">已选 0 课 · 0 题</span></div>
@@ -119,6 +131,6 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="./app.js?v=6"></script>
+<script src="./app.js?v=12"></script>
 </body>
 </html>
