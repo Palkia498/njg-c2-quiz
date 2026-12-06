@@ -181,6 +181,15 @@ h1{font-size:19px;margin:0 0 2px;letter-spacing:.01em}
   padding:9px 6px;border-radius:9px;border:none;background:transparent;color:var(--muted);
 }
 .tab.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+
+/* ---------- 册切换（初级1 / 初级2） ---------- */
+.vtabs{display:flex;gap:6px;margin:10px 0 2px;max-width:280px}
+.vtab{
+  flex:1;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;
+  padding:7px 10px;border-radius:9px;border:1px solid var(--line);
+  background:var(--card);color:var(--muted);
+}
+.vtab.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .item{
   display:flex;align-items:flex-start;gap:10px;
   background:var(--card);border:1px solid var(--line);border-radius:14px;

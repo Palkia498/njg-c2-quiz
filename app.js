@@ -4,8 +4,9 @@
 (function () {
   'use strict';
 
-  var KEY = 'njg.c2.state.v1';
-  var WKEY = 'njg.c2.wrong.v1';
+  var VOL = (localStorage.getItem('njg.vol') || 'c2');
+  var KEY = 'njg.' + VOL + '.state.v1';
+  var WKEY = 'njg.' + VOL + '.wrong.v1';
   var LETTER = ['A', 'B', 'C', 'D'];
   var bank = null;
   var state = null;
@@ -264,6 +265,50 @@
   var byGid = {};
   var SIZES = [10, 20, 30, 50];
 
+  /* ---------------- 册切换 ---------------- */
+  function applyVol(v) {
+    var list = bank.volumes || [], found = null, i;
+    for (i = 0; i < list.length; i++) if (list[i].vol === v) found = list[i];
+    if (!found) found = list[0];
+    if (!found) return;
+    VOL = found.vol;
+    try { localStorage.setItem('njg.vol', VOL); } catch (e) {}
+    KEY = 'njg.' + VOL + '.state.v1';
+    WKEY = 'njg.' + VOL + '.wrong.v1';
+    bank.units = found.units;
+    bank.questions = found.questions;
+    state = null;
+    wrong = { q: {}, g: {} };
+    wSel = {};
+    /* 册名在数据里带着丛书名（如「新日本语教程 初级1」），标题里已写丛书名，这里只取册别 */
+    var shortName = found.name.indexOf(bank.series) === 0
+      ? found.name.slice(bank.series.length).replace(/^\s+/, '')
+      : found.name;
+    var nm = $('vol-name'); if (nm) nm.textContent = shortName;
+    var tabs = document.querySelectorAll('.vtab');
+    for (i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('on', tabs[i].getAttribute('data-vol') === VOL);
+    }
+    $('bank-sub').textContent = '选择题库范围 · 共 ' + found.questions.length +
+      ' 题 / ' + found.points + ' 个语法点 · ' + found.units.length + ' 个单元';
+  }
+
+  function switchVol(v) {
+    if (!bank || v === VOL) return;
+    applyVol(v);
+    buildIndex();
+    loadWrong();
+    updateWrongBadge();
+    var saved = loadState();
+    if (saved && saved.version === bank.version && saved.order && saved.order.length) {
+      state = saved;
+      $('bank-sub').textContent += ' · 有未完成的练习';
+    }
+    show('screen-setup');
+    renderSetup();
+    toast('已切换到 ' + $('vol-name').textContent);
+  }
+
   function buildIndex() {
     byGid = {};
     bank.questions.forEach(function (q) {
@@ -349,7 +394,7 @@
       wrap.className = 'unit';
       var head = document.createElement('div');
       head.className = 'unit-head';
-      head.innerHTML = '<span class="unit-name">' + escapeHtml(bank.unit_names[ui2]) + '</span>';
+      head.innerHTML = '<span class="unit-name">' + escapeHtml(u.name || (bank.unit_names && bank.unit_names[ui2]) || '') + '</span>';
       var rows = [];
       var allBtn = document.createElement('button');
       allBtn.className = 'unit-all';
@@ -402,7 +447,7 @@
       wrap.className = 'unit';
       var head = document.createElement('div');
       head.className = 'unit-head';
-      head.innerHTML = '<span class="unit-name">' + escapeHtml(bank.unit_names[ui2]) + '</span>';
+      head.innerHTML = '<span class="unit-name">' + escapeHtml(u.name || (bank.unit_names && bank.unit_names[ui2]) || '') + '</span>';
       wrap.appendChild(head);
 
       u.lessons.forEach(function (l) {
@@ -794,6 +839,14 @@
     });
     $('btn-export').addEventListener('click', exportState);
 
+    /* 册切换 */
+    var vt = document.querySelectorAll('.vtab');
+    for (var vi = 0; vi < vt.length; vi++) {
+      (function (btn) {
+        btn.addEventListener('click', function () { switchVol(btn.getAttribute('data-vol')); });
+      })(vt[vi]);
+    }
+
     /* 错题本 */
     $('btn-wrongbook').addEventListener('click', openWrongBook);
     $('btn-wback').addEventListener('click', function () {
@@ -818,10 +871,9 @@
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (data) {
         bank = data;
+        applyVol(VOL);
         buildIndex();
         loadWrong();
-        $('bank-sub').textContent = '选择题库范围 · 共 ' + bank.questions.length +
-          ' 题 / ' + Object.keys(bank.grammar).length + ' 个语法点';
         bind();
         updateWrongBadge();
         var saved = loadState();

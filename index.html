@@ -11,15 +11,19 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=13">
+<link rel="stylesheet" href="./style.css?v=15">
 </head>
 <body>
 
 <!-- ============ 选题范围 ============ -->
 <section id="screen-setup" class="screen">
   <header class="topbar">
-    <h1>新日本语教程 <span class="vol">初级2</span></h1>
+    <h1>新日本语教程 <span class="vol" id="vol-name">初级2</span></h1>
     <p class="sub" id="bank-sub">选择题库范围</p>
+    <div class="vtabs" id="vol-tabs">
+      <button class="vtab" data-vol="c1">初级1</button>
+      <button class="vtab on" data-vol="c2">初级2</button>
+    </div>
     <div class="entrybar">
       <button id="btn-wrongbook" class="entrybtn">错题本<span id="wrong-count"></span></button>
     </div>
@@ -131,6 +135,6 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="./app.js?v=13"></script>
+<script src="./app.js?v=15"></script>
 </body>
 </html>
