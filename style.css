@@ -6,7 +6,8 @@
   --radius:16px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;height:100%}
+html{margin:0;padding:0;height:100%}
+body{margin:0;padding:0;min-height:100%;height:auto}
 body{
   background:var(--bg); color:var(--ink);
   font:16px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
@@ -38,7 +39,8 @@ h1{font-size:19px;margin:0 0 2px;letter-spacing:.01em}
 .banner-btns{display:flex;gap:8px;flex-shrink:0}
 
 /* ---------- 选题 ---------- */
-.lesson-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:96px}
+/* 页面自身滚动：不再用内层滚动容器，桌面滚轮与 iOS 手指滑动都走文档滚动 */
+.lesson-list{flex:none;overflow:visible;padding-bottom:96px}
 .unit{margin:0 0 16px}
 .unit-head{
   display:flex;align-items:center;justify-content:space-between;
@@ -68,7 +70,7 @@ h1{font-size:19px;margin:0 0 2px;letter-spacing:.01em}
 
 /* ---------- 底栏 ---------- */
 .footbar{
-  position:fixed;left:0;right:0;bottom:0;
+  position:fixed;left:0;right:0;bottom:0;z-index:60;
   display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:10px 16px calc(env(safe-area-inset-bottom) + 10px);
   background:rgba(246,243,236,.92);backdrop-filter:saturate(180%) blur(14px);
@@ -183,10 +185,10 @@ h1{font-size:19px;margin:0 0 2px;letter-spacing:.01em}
 .tab.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
 
 /* ---------- 册切换（初级1 / 初级2） ---------- */
-.vtabs{display:flex;gap:6px;margin:10px 0 2px;max-width:280px}
+.vtabs{display:flex;gap:6px;margin:10px 0 2px;flex-wrap:wrap}
 .vtab{
-  flex:1;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;
-  padding:7px 10px;border-radius:9px;border:1px solid var(--line);
+  flex:0 0 auto;white-space:nowrap;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;
+  padding:8px 12px;border-radius:9px;border:1px solid var(--line);
   background:var(--card);color:var(--muted);
 }
 .vtab.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -266,3 +268,37 @@ h1{font-size:19px;margin:0 0 2px;letter-spacing:.01em}
 }
 .sizechip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .sizebar-hint{font-size:11px;color:var(--muted);flex-basis:100%}
+
+/* 学习统计 */
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 2px 12px}
+.statcell{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.statv{font-size:22px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;line-height:1.1}
+.statk{font-size:11px;color:var(--muted);margin-top:4px}
+.statsection{margin-top:6px}
+.bars{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin:6px 0 4px}
+.bar{height:100%;background:var(--accent);border-radius:99px}
+
+/* 只有原词的题：放大居中显示 */
+#q-stem.wordstem{
+  font-size:44px;line-height:1.25;letter-spacing:2px;text-align:center;
+  padding:16px 0 22px;font-weight:600;
+}
+#q-stem.wordstem .blank{display:none}
+
+/* 变形说明卡片 */
+.formcard{padding:14px 16px}
+.fc-h{font-size:17px;font-weight:700;color:var(--accent);margin-bottom:6px}
+.fc-b{font-size:14px;line-height:1.75;color:#333}
+.fc-t{margin-top:8px;font-size:13px;line-height:1.6;background:#f0ece1;border-radius:8px;padding:8px 10px;color:#555}
+
+/* 变形说明专用列表：普通纵向流，卡片占满宽度 */
+#forms-list.formlist{padding:12px 14px 96px;overflow:visible}
+#forms-list .formcard{display:block;width:auto;margin-bottom:12px}
+#forms-list .fc-b,#forms-list .fc-t{word-break:normal;overflow-wrap:anywhere}
+
+/* 变形说明：卡片（不使用 .box，避免继承答案区的定位/高度） */
+.fcard{
+  position:static;display:block;height:auto;width:auto;margin:0 0 12px 0;
+  background:#fffdf8;border:1px solid #e6ded0;border-radius:14px;padding:14px 16px;
+  box-shadow:0 1px 2px rgba(0,0,0,.04);
+}

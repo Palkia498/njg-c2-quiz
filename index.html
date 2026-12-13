@@ -11,21 +11,26 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./style.css?v=15">
+<link rel="stylesheet" href="./style.css?v=34">
 </head>
 <body>
 
 <!-- ============ 选题范围 ============ -->
 <section id="screen-setup" class="screen">
   <header class="topbar">
-    <h1>新日本语教程 <span class="vol" id="vol-name">初级2</span></h1>
+    <h1><span id="series-name">新日本语教程</span> <span class="vol" id="vol-name">初级2</span></h1>
     <p class="sub" id="bank-sub">选择题库范围</p>
     <div class="vtabs" id="vol-tabs">
       <button class="vtab" data-vol="c1">初级1</button>
       <button class="vtab on" data-vol="c2">初级2</button>
+      <button class="vtab" data-vol="xn">辨析专题</button>
+      <button class="vtab" data-vol="kiso">基础专题</button>
+      <button class="vtab" data-vol="doushi">动词变形</button>
     </div>
     <div class="entrybar">
       <button id="btn-wrongbook" class="entrybtn">错题本<span id="wrong-count"></span></button>
+      <button id="btn-stats" class="entrybtn">学习统计<span id="stats-count"></span></button>
+      <button id="btn-forms" class="entrybtn hidden">变形说明</button>
     </div>
   </header>
 
@@ -82,6 +87,32 @@
   </footer>
 </section>
 
+<!-- ============ 变形说明 ============ -->
+<section id="screen-forms" class="screen hidden">
+  <header class="quizbar">
+    <button id="btn-fback" class="iconbtn" aria-label="返回">‹</button>
+    <div class="qmeta"><span class="s-title">变形说明</span><span class="s-sub">12 种变形的规则与例外，随时可查</span></div>
+    <span class="iconbtn spacer"></span>
+  </header>
+  <div id="forms-list" class="formlist"></div>
+</section>
+
+<!-- ============ 学习统计 ============ -->
+<section id="screen-stats" class="screen hidden">
+  <header class="quizbar">
+    <button id="btn-sback" class="iconbtn" aria-label="返回">‹</button>
+    <div class="qmeta"><span id="s-title">学习统计</span><span id="s-sub">只在你的手机本地记录，不上传</span></div>
+    <span class="iconbtn spacer"></span>
+  </header>
+
+  <div id="stats-body" class="lesson-list"></div>
+
+  <footer class="footbar">
+    <div class="footinfo"><span id="s-foot">本册统计</span></div>
+    <button id="btn-sexport" class="btn btn-primary">导出数据</button>
+  </footer>
+</section>
+
 <!-- ============ 答题 ============ -->
 <section id="screen-quiz" class="screen hidden">
   <header class="quizbar">
@@ -135,6 +166,6 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="./app.js?v=15"></script>
+<script src="./app.js?v=34"></script>
 </body>
 </html>

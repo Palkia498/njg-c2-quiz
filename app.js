@@ -7,7 +7,29 @@
   var VOL = (localStorage.getItem('njg.vol') || 'c2');
   var KEY = 'njg.' + VOL + '.state.v1';
   var WKEY = 'njg.' + VOL + '.wrong.v1';
+  var SKEY = 'njg.' + VOL + '.stats.v1';
   var LETTER = ['A', 'B', 'C', 'D'];
+  /* 书源显示名：tb/gd/wb 为当前册的教材/辅导/练习册，m1t/m1g 专指中级1 的两本书 */
+  var SRCNAME = {
+    tb: '教材', gd: '同步辅导', wb: '同步练习册',
+    m1t: '中级1 教材', m1g: '中级1 同步辅导', reuse: '初级2', kiso: '基础专题',
+    doushi: '动词变形'
+  };
+  function srcName(q) {
+    if (q.source === 'tb' || q.source === 'gd' || q.source === 'wb') {
+      return SRCNAME[q.source];
+    }
+    return SRCNAME[q.source] || '同步辅导';
+  }
+  /* 语法点中文讲解的出处标签 */
+  function bookPageLabel(p) {
+    if (typeof p === 'number') return '—— 教材 p.' + p + ' 原文';
+    if (typeof p === 'string' && p.indexOf('——') === 0) return p;
+    if (p === '笔记') return '—— 据网络笔记「四大天王」（hero3046）整理';
+    if (p === '专题讲义') return '—— 基础专题讲义整理';
+    if (p === '变形表') return '—— 据「日语动词12种变形」表整理';
+    return '—— 据' + p + ' 例句归纳整理';
+  }
   var bank = null;
   var state = null;
   var answeredThis = false;
@@ -16,12 +38,14 @@
   var wrong = { q: {}, g: {} };
   var wSel = {};
   var wTab = 'q';
+  /* 学习统计（本册）：stats.q[题号] = {n:作答次数, r:对, w:错, t:最后作答时间, p:最后选的选项} */
+  var stats = { v: 1, q: {} };
 
   var $ = function (id) { return document.getElementById(id); };
 
   /* ---------------- 工具 ---------------- */
   function show(id) {
-    ['screen-setup', 'screen-quiz', 'screen-done', 'screen-wrong'].forEach(function (s) {
+    ['screen-setup', 'screen-quiz', 'screen-done', 'screen-wrong', 'screen-stats', 'screen-forms'].forEach(function (s) {
       $(s).classList.toggle('hidden', s !== id);
     });
     window.scrollTo(0, 0);
@@ -78,6 +102,41 @@
     try {
       localStorage.setItem(WKEY, JSON.stringify({ v: 1, q: wrong.q, g: wrong.g }));
     } catch (e) {}
+  }
+
+  /* ---------------- 学习统计（后台自动记录） ---------------- */
+  function loadStats() {
+    try {
+      var o = JSON.parse(localStorage.getItem(SKEY) || 'null');
+      stats = { v: 1, q: (o && o.q) || {} };
+    } catch (e) { stats = { v: 1, q: {} }; }
+  }
+  function saveStats() {
+    try { localStorage.setItem(SKEY, JSON.stringify(stats)); } catch (e) {}
+  }
+  function recordAnswer(q, ok, pick) {
+    var r = stats.q[q.id];
+    if (!r) { r = stats.q[q.id] = { n: 0, r: 0, w: 0, t: 0, p: -1 }; }
+    r.n++;
+    if (ok) r.r++; else r.w++;
+    r.t = Date.now();
+    r.p = pick;
+    saveStats();
+    updateStatsBadge();
+  }
+  function statsTotals() {
+    var ids = Object.keys(stats.q), tries = 0, right = 0, wrongTimes = 0;
+    ids.forEach(function (id) {
+      var r = stats.q[id];
+      tries += r.n; right += r.r; wrongTimes += r.w;
+    });
+    return { ids: ids.length, tries: tries, right: right, wrongTimes: wrongTimes };
+  }
+  function updateStatsBadge() {
+    var el = $('stats-count');
+    if (!el) return;
+    var t = statsTotals();
+    el.textContent = t.tries ? ' ' + t.tries + ' 次 · 正确率 ' + Math.round(t.right / t.tries * 100) + '%' : '';
   }
   function gidLesson() {
     if (gidLesson._m) return gidLesson._m;
@@ -152,6 +211,35 @@
     });
     return ids;
   }
+  /* ---------- 变形说明（动词变形册专用入口） ---------- */
+  function renderForms() {
+    var box = $('forms-list');
+    box.innerHTML = '';
+    var seen = {};
+    bank.units.forEach(function (u) {
+      u.lessons.forEach(function (l) {
+        var pts = l.points || l.grammar || [];
+        pts.forEach(function (gid) {
+          if (seen[gid]) return;
+          seen[gid] = 1;
+          var g = bank.grammar[gid];
+          if (!g) return;
+          var el = document.createElement('div');
+          el.className = 'fcard';
+          el.innerHTML = '<div class="fc-h">' + escapeHtml(g.pattern) + '</div>' +
+            '<div class="fc-b">' + escapeHtml((g.cn_book && g.cn_book.text) || g.cn || '') + '</div>' +
+            '<div class="fc-t">' + escapeHtml(g.cn || '') + '</div>';
+          box.appendChild(el);
+        });
+      });
+    });
+  }
+
+  function openForms() {
+    renderForms();
+    show('screen-forms');
+  }
+
   function renderWrongScreen() {
     var t = wrongTotals();
     $('tab-q').textContent = '错题 ' + t.q;
@@ -275,20 +363,28 @@
     try { localStorage.setItem('njg.vol', VOL); } catch (e) {}
     KEY = 'njg.' + VOL + '.state.v1';
     WKEY = 'njg.' + VOL + '.wrong.v1';
+    SKEY = 'njg.' + VOL + '.stats.v1';
     bank.units = found.units;
     bank.questions = found.questions;
     state = null;
     wrong = { q: {}, g: {} };
     wSel = {};
+    stats = { v: 1, q: {} };
     /* 册名在数据里带着丛书名（如「新日本语教程 初级1」），标题里已写丛书名，这里只取册别 */
     var shortName = found.name.indexOf(bank.series) === 0
-      ? found.name.slice(bank.series.length).replace(/^\s+/, '')
+      ? found.name.slice(bank.series.length).trim()
       : found.name;
     var nm = $('vol-name'); if (nm) nm.textContent = shortName;
+    var sn = $('series-name');
+    if (sn) {
+      if (found.name.indexOf(bank.series) === 0) { sn.hidden = false; sn.textContent = bank.series; }
+      else { sn.textContent = ''; sn.hidden = true; }
+    }
     var tabs = document.querySelectorAll('.vtab');
     for (i = 0; i < tabs.length; i++) {
       tabs[i].classList.toggle('on', tabs[i].getAttribute('data-vol') === VOL);
     }
+    var bf = $('btn-forms'); if (bf) bf.classList.toggle('hidden', found.vol !== 'doushi');
     $('bank-sub').textContent = '选择题库范围 · 共 ' + found.questions.length +
       ' 题 / ' + found.points + ' 个语法点 · ' + found.units.length + ' 个单元';
   }
@@ -299,6 +395,8 @@
     buildIndex();
     loadWrong();
     updateWrongBadge();
+    loadStats();
+    updateStatsBadge();
     var saved = loadState();
     if (saved && saved.version === bank.version && saved.order && saved.order.length) {
       state = saved;
@@ -688,6 +786,9 @@
     $('progress-fill').style.width = (state.idx / n * 100) + '%';
 
     $('q-stem').innerHTML = escapeHtml(q.stem).split('（　　）').join('<span class="blank">　　</span>');
+    /* 只有原词、没有句子的题（基础专题／动词变形）：把词放大居中，视觉上当成“题目本身” */
+    var isWord = q.stem.indexOf('（　　）') < 0;
+    $('q-stem').classList.toggle('wordstem', isWord);
 
     var box = $('q-options');
     box.innerHTML = '';
@@ -710,6 +811,7 @@
     saveState();
 
     var ok = pick === q.answer;
+    recordAnswer(q, ok, pick);
     var btns = $('q-options').querySelectorAll('.opt');
     for (var i = 0; i < btns.length; i++) {
       btns[i].disabled = true;
@@ -732,14 +834,27 @@
     if (g.cn_book && g.cn_book.text) {
       book.className = 'gp-book';
       book.innerHTML = escapeHtml(g.cn_book.text) +
-        '<span class="pg">—— 教材 p.' + g.cn_book.page + ' 原文</span>';
+        '<span class="pg">' + bookPageLabel(g.cn_book.page) + '</span>';
     } else {
       book.className = 'gp-book missing';
       book.textContent = '（这个语法点的教材中文讲解还没录入）';
     }
     $('gp-brief').textContent = g.cn;
-    $('q-src').textContent = '例句出处：' + (q.source === 'tb' ? '教材' : '同步辅导') +
-      ' p.' + q.page + '　·　句子为书中原文，未改写';
+    if (q.source === 'note') {
+      $('q-src').textContent = '题目来源：网络笔记「四大天王」（hero3046）整理改写　·　供四种形式辨析，非教材原文';
+    } else if (q.origin) {
+      $('q-src').textContent = '复用自 ' + q.origin + ' · ' + srcName(q) +
+        ' p.' + q.page + '　·　句子与选项为书中原文，未改写';
+    } else if (q.source === 'kiso') {
+      $('q-src').textContent = '题目来源：' + srcName(q) +
+        '　·　按教材读音规则自编，非教材原文';
+    } else if (q.source === 'doushi') {
+      $('q-src').textContent = '题目来源：' + srcName(q) +
+        '　·　按「日语动词12种变形」表自编，非教材原文';
+    } else {
+      $('q-src').textContent = '例句出处：' + srcName(q) +
+        ' p.' + q.page + '　·　句子为书中原文，未改写';
+    }
 
     $('q-feedback').classList.remove('hidden');
     renderMarks();
@@ -792,6 +907,151 @@
     $('btn-again-wrong').classList.toggle('hidden', !wrongs.length);
     $('progress-fill').style.width = '100%';
     show('screen-done');
+  }
+
+  /* ---------------- 学习统计界面 ---------------- */
+  function openStats() {
+    renderStats();
+    show('screen-stats');
+  }
+
+  function fmtTime(t) {
+    if (!t) return '—';
+    var d = new Date(t);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function renderStats() {
+    var t = statsTotals();
+    var rate = t.tries ? Math.round(t.right / t.tries * 100) : 0;
+    var body = $('stats-body');
+    body.innerHTML = '';
+    $('s-foot').textContent = VOL === 'xn' ? '辨析专题 · 本册统计' : '本册统计';
+
+    var grid = document.createElement('div');
+    grid.className = 'statgrid';
+    grid.innerHTML =
+      cell(t.tries, '累计作答') + cell(t.ids, '做过的题') +
+      cell(rate + '%', '正确率') + cell(t.wrongTimes, '累计答错');
+    body.appendChild(grid);
+
+    if (!t.tries) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.innerHTML = '还没有作答记录。<br>答过的题会自动记在这里，答完想分析就在下面导出。';
+      body.appendChild(e);
+      return;
+    }
+
+    /* 按语法点聚合（错得多的排前面） */
+    var byPoint = {}, byLesson = {}, rows = [];
+    Object.keys(stats.q).forEach(function (id) {
+      var q = qById(id);
+      if (!q) return;
+      var r = stats.q[id];
+      var gp = byPoint[q.gid] || (byPoint[q.gid] = { n: 0, w: 0 });
+      gp.n += r.n; gp.w += r.w;
+      var gl = byLesson[q.lesson] || (byLesson[q.lesson] = { n: 0, w: 0 });
+      gl.n += r.n; gl.w += r.w;
+      rows.push({ id: id, q: q, r: r });
+    });
+
+    body.appendChild(section('错得最多的语法点',
+      ranked(byPoint, function (gid) {
+        return bank.grammar[gid] ? bank.grammar[gid].pattern : gid;
+      }, function (gid) { return '第' + gidLesson()[gid] + '課 · ' + gid; })));
+
+    body.appendChild(section('错得最多的课',
+      ranked(byLesson, function (n) { return '第' + n + '課 ' + lessonTitle(Number(n)); }, null)));
+
+    rows.sort(function (a, b) { return b.r.t - a.r.t; });
+    var recent = rows.slice(0, 30).map(function (x) {
+      var ok = x.r.p === x.q.answer;
+      return '<div class="item"><div class="item-main">' +
+        '<div class="item-t">' + escapeHtml(x.q.stem.replace('（　　）', '（…）')) + '</div>' +
+        '<div class="item-s">' + fmtTime(x.r.t) + ' · 第' + x.q.lesson + '課 · 作答 ' + x.r.n +
+        ' 次（对 ' + x.r.r + ' / 错 ' + x.r.w + '）· 最近一次' + (ok ? '答对' : '答错') +
+        '</div></div></div>';
+    }).join('');
+    body.appendChild(section('最近作答', recent || '<div class="empty">—</div>'));
+  }
+
+  function cell(v, label) {
+    return '<div class="statcell"><div class="statv">' + v + '</div><div class="statk">' + label + '</div></div>';
+  }
+
+  function section(title, inner) {
+    var s = document.createElement('div');
+    s.className = 'statsection';
+    s.innerHTML = '<div class="unit-head"><span class="unit-name">' + escapeHtml(title) + '</span></div>' + inner;
+    return s;
+  }
+
+  function ranked(map, labelOf, subOf) {
+    var arr = Object.keys(map).map(function (k) {
+      return { k: k, n: map[k].n, w: map[k].w };
+    }).filter(function (x) { return x.w > 0; })
+      .sort(function (a, b) { return b.w - a.w || b.n - a.n; })
+      .slice(0, 8);
+    if (!arr.length) return '<div class="empty">暂时没有答错的记录。</div>';
+    var max = arr[0].w;
+    return arr.map(function (x) {
+      var pct = Math.max(6, Math.round(x.w / max * 100));
+      return '<div class="item"><div class="item-main">' +
+        '<div class="item-t">' + escapeHtml(labelOf(x.k)) + '</div>' +
+        '<div class="bars"><div class="bar" style="width:' + pct + '%"></div></div>' +
+        '<div class="item-s">答错 ' + x.w + ' 次 / 共作答 ' + x.n + ' 次' +
+        (subOf ? ' · ' + escapeHtml(subOf(x.k)) : '') + '</div>' +
+        '</div></div>';
+    }).join('');
+  }
+
+  function exportStats() {
+    var t = statsTotals();
+    var perQ = [];
+    Object.keys(stats.q).forEach(function (id) {
+      var q = qById(id), r = stats.q[id];
+      perQ.push({
+        id: id, lesson: q ? q.lesson : null, gid: q ? q.gid : null,
+        stem: q ? q.stem : '', answer: q ? q.options[q.answer] : '',
+        tries: r.n, right: r.r, wrong: r.w,
+        lastPick: q && r.p >= 0 ? q.options[r.p] : '',
+        lastAt: r.t ? new Date(r.t).toISOString() : null
+      });
+    });
+    var payload = {
+      app: 'njg-quiz', vol: VOL, exportedAt: new Date().toISOString(),
+      totals: { questionsTouched: t.ids, tries: t.tries, right: t.right, wrong: t.wrongTimes },
+      perQuestion: perQ
+    };
+    var csv = ['题号,课,语法点,答对次数,答错次数,总作答,正确答案,最近一次选择,最近时间']
+      .concat(perQ.map(function (x) {
+        var esc = function (s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; };
+        return [esc(x.id), x.lesson, esc(x.gid), x.right, x.wrong, x.tries,
+          esc(x.answer), esc(x.lastPick), esc(x.lastAt)].join(',');
+      })).join('\n');
+
+    download('njg-stats-' + VOL + '.json', JSON.stringify(payload, null, 1), 'application/json');
+    setTimeout(function () {
+      download('njg-stats-' + VOL + '.csv', '\ufeff' + csv, 'text/csv');
+      toast('已导出统计（JSON + CSV）');
+    }, 400);
+  }
+
+  function download(name, text, type) {
+    try {
+      var blob = new Blob([text], { type: type + ';charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    } catch (e) {
+      if (navigator.clipboard) navigator.clipboard.writeText(text);
+      toast('下载被拦截，已复制到剪贴板');
+    }
   }
 
   /* ---------------- 导出 ---------------- */
@@ -849,6 +1109,11 @@
 
     /* 错题本 */
     $('btn-wrongbook').addEventListener('click', openWrongBook);
+    $('btn-stats').addEventListener('click', openStats);
+    $('btn-fback').addEventListener('click', function () { show('screen-setup'); });
+    $('btn-forms').addEventListener('click', openForms);
+    $('btn-sback').addEventListener('click', function () { renderSetup(); show('screen-setup'); });
+    $('btn-sexport').addEventListener('click', exportStats);
     $('btn-wback').addEventListener('click', function () {
       show('screen-setup');
       renderSetup();
@@ -874,8 +1139,10 @@
         applyVol(VOL);
         buildIndex();
         loadWrong();
+        loadStats();
         bind();
         updateWrongBadge();
+        updateStatsBadge();
         var saved = loadState();
         if (saved && saved.version === bank.version && saved.order && saved.order.length) {
           state = saved;
