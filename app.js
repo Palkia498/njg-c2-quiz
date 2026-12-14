@@ -215,6 +215,15 @@
   function renderForms() {
     var box = $('forms-list');
     box.innerHTML = '';
+    /* 表里有 12 种变形；基本形不单独出题，说明页最前面补一张卡片 */
+    if (VOL === 'doushi') {
+      var basic = document.createElement('div');
+      basic.className = 'fcard';
+      basic.innerHTML = '<div class="fc-h">基本形（辞書形）</div>' +
+        '<div class="fc-b">五段：词尾在「う段」；一段：以「る」结尾且前一个假名在「い段／え段」；カ変「来る」、サ変「する」。词典里查到的就是这个形。</div>' +
+        '<div class="fc-t">五段词尾在う段；一段以る结尾且前字在い/え段；カ変来る、サ変する</div>';
+      box.appendChild(basic);
+    }
     var seen = {};
     bank.units.forEach(function (u) {
       u.lessons.forEach(function (l) {
