@@ -84,6 +84,15 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
     });
   }
+  /* 题干显示：动词册的词条带假名读音（如 掃除する（そうじする）） */
+  function stemWithReading(q, blank) {
+    var s = escapeHtml(q.stem);
+    if (blank != null) s = s.replace('（　　）', blank);
+    if (q.reading && q.reading !== q.stem) {
+      s += '<span class="rd">（' + escapeHtml(q.reading) + '）</span>';
+    }
+    return s;
+  }
   function qById(id) {
     for (var i = 0; i < bank.questions.length; i++) {
       if (bank.questions[i].id === id) return bank.questions[i];
@@ -309,7 +318,7 @@
         row.className = 'item' + (wSel[it.key] ? ' checked' : '');
         var main = '';
         if (it.q) {
-          main = '<div class="item-t">' + escapeHtml(it.q.stem) + '</div>' +
+          main = '<div class="item-t">' + stemWithReading(it.q) + '</div>' +
                  '<div class="item-s">' + escapeHtml(bank.grammar[it.q.gid].pattern) +
                  '　·　答：' + escapeHtml(it.q.options[it.q.answer]) + '</div>';
         } else {
@@ -794,7 +803,11 @@
     $('q-lesson').textContent = '第' + q.lesson + '課';
     $('progress-fill').style.width = (state.idx / n * 100) + '%';
 
-    $('q-stem').innerHTML = escapeHtml(q.stem).split('（　　）').join('<span class="blank">　　</span>');
+    var stemHtml = escapeHtml(q.stem).split('（　　）').join('<span class="blank">　　</span>');
+    if (q.reading && q.reading !== q.stem) {
+      stemHtml += '<span class="rd">（' + escapeHtml(q.reading) + '）</span>';
+    }
+    $('q-stem').innerHTML = stemHtml;
     /* 只有原词、没有句子的题（基础专题／动词变形）：把词放大居中，视觉上当成“题目本身” */
     var isWord = q.stem.indexOf('（　　）') < 0;
     $('q-stem').classList.toggle('wordstem', isWord);
@@ -907,7 +920,7 @@
       wrongs.forEach(function (q) {
         var d = document.createElement('div');
         d.className = 'wrow';
-        d.innerHTML = '<div class="wq">' + escapeHtml(q.stem) + '</div>' +
+        d.innerHTML = '<div class="wq">' + stemWithReading(q) + '</div>' +
           '<div class="wa">正确：' + escapeHtml(q.options[q.answer]) +
           '　·　' + escapeHtml(bank.grammar[q.gid].pattern) + '</div>';
         box.appendChild(d);
@@ -978,7 +991,7 @@
     var recent = rows.slice(0, 30).map(function (x) {
       var ok = x.r.p === x.q.answer;
       return '<div class="item"><div class="item-main">' +
-        '<div class="item-t">' + escapeHtml(x.q.stem.replace('（　　）', '（…）')) + '</div>' +
+        '<div class="item-t">' + stemWithReading(x.q, '（…）') + '</div>' +
         '<div class="item-s">' + fmtTime(x.r.t) + ' · 第' + x.q.lesson + '課 · 作答 ' + x.r.n +
         ' 次（对 ' + x.r.r + ' / 错 ' + x.r.w + '）· 最近一次' + (ok ? '答对' : '答错') +
         '</div></div></div>';
